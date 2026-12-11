@@ -94,6 +94,4 @@ All tunable parameters sit at the top of the script:
 - Fixed colour thresholds can pick up bright, low-saturation areas like white buildings or overcast sky. Tighten the HSV ranges or the ROI for busy scenes.
 - Output is edge pixels, not fitted lane lines. A natural next step is adding a Hough transform to turn the edges into straight lane lines.
 
-## License
 
-Add a license of your choice (for example MIT) before sharing publicly.
