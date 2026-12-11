@@ -1,4 +1,3 @@
-﻿# Project-2--Lane-Extractor
 # Project 2: Lane Extractor
 
 A classical computer-vision pipeline that finds lane lines in a static road image using OpenCV. No machine learning, just colour filtering, edge detection, and geometry.
