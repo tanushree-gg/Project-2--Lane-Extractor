@@ -1,12 +1,12 @@
- #!/usr/bin/env python3
+#!/usr/bin/env python3
 """Classical computer-vision lane line extractor.
 
 Pipeline (in order):
-    1. Load a static road image with OpenCV
-    2. HSV colour filtering  -> keep only white and yellow lane paint
-    3. Gaussian blur         -> suppress noise before edge detection
-    4. Canny edge detection  -> find lane boundaries
-    5. ROI masking           -> keep only the road area in front of the car
+1. Load a static road image with OpenCV
+2. HSV colour filtering  -> keep only white and yellow lane paint
+3. Gaussian blur         -> suppress noise before edge detection
+4. Canny edge detection  -> find lane boundaries
+5. ROI masking           -> keep only the road area in front of the car
 
 Usage:
     python lane_extractor.py                         # process everything in images/
@@ -57,7 +57,7 @@ def hsv_lane_mask(bgr):
 
     HSV separates colour (H) from brightness (V), so the thresholds hold up
     better under shadows and lighting changes than raw BGR thresholds.
-    Returns the binary colour mask and the image with the mask applied.
+    Returns the binary colour mask and the colour-filtered image.
     """
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
     white = cv2.inRange(hsv, WHITE_LOWER, WHITE_UPPER)
@@ -85,10 +85,10 @@ def region_of_interest(img):
     """
     h, w = img.shape[:2]
     polygon = np.array([[
-        (int(0.05 * w), h),            # bottom-left
+        (int(0.05 * w), h),              # bottom-left
         (int(0.42 * w), int(0.60 * h)),  # top-left
         (int(0.58 * w), int(0.60 * h)),  # top-right
-        (int(0.95 * w), h),            # bottom-right
+        (int(0.95 * w), h),              # bottom-right
     ]], dtype=np.int32)
     roi = np.zeros_like(img)
     cv2.fillPoly(roi, polygon, 255)
@@ -97,7 +97,7 @@ def region_of_interest(img):
 
 def process(bgr):
     """Run the full pipeline and return every intermediate stage."""
-    color_mask, filtered = hsv_lane_mask(bgr)
+    _, filtered = hsv_lane_mask(bgr)
     gray = cv2.cvtColor(filtered, cv2.COLOR_BGR2GRAY)
     blurred = gaussian_blur(gray)
     edges = canny_edges(blurred)
@@ -110,7 +110,7 @@ def process(bgr):
 
     return {
         "1_original": bgr,
-        "2_hsv_mask": color_mask,
+        "2_hsv_filtered": filtered,
         "3_blurred": blurred,
         "4_canny": edges,
         "5_roi_lanes": lanes,
