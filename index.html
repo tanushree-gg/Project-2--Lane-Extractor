@@ -79,6 +79,7 @@ footer{text-align:center;color:var(--mute);padding:20px}
 <button class="btn" id="reset">Reset</button></div>
 <p class="hint">Drag the sliders to retune the detection live. Tap a step to learn what it does.</p>
 <div class="row" style="margin-top:12px"><button class="btn chip" data-k="hsv">HSV</button><button class="btn chip" data-k="blur">Blur</button><button class="btn chip" data-k="edge">Edges</button><button class="btn chip" data-k="roi">ROI</button></div></div>
+<div class="card" id="note" style="display:none"></div>
 <div class="res">
 <div class="card"><div class="lbl" style="margin:0 0 10px">Summary image of all steps</div><canvas id="sum"></canvas><div class="row" style="margin-top:16px"><button class="btn" id="dlSum">Download ↓</button><button class="btn main" id="dlZip">Download all steps (.zip) ↓</button></div></div>
 <div class="card"><div class="lbl" style="margin:0 0 10px">Final ROI image</div><canvas id="fin"></canvas><div class="row" style="margin-top:16px"><button class="btn main" id="dlFin">Download ↓</button></div></div>
@@ -121,6 +122,11 @@ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=a[y*w+
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let k=-r;k<=r;k++)s+=t[Math.min(h-1,Math.max(0,y+k))*w+x];o[y*w+x]=s/n}return o}
 function gray(a,w,h,txt){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d"),d=x.createImageData(w,h);
 for(let i=0;i<a.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=a[i];d.data[i*4+3]=255}x.putImageData(d,0,0);return c}
+function hasLane(a,w,h,ratio){if(!(ratio>.002&&ratio<.3))return false;const T=60,S=Math.ceil((w+h)/4)+3,v=new Int32Array(T*S),C=[],N=[];
+for(let t=0;t<T;t++){const r=t*3*Math.PI/180;C.push(Math.cos(r));N.push(Math.sin(r))}
+for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(a[y*w+x])for(let t=0;t<T;t++)v[t*S+(((x*C[t]+y*N[t]+h)/4)|0)]++;
+for(let t=0;t<T;t++){const d=t*3;if(d>=60&&d<=120)continue;for(let i=0;i<S-1;i++)if(v[t*S+i]+v[t*S+i+1]>=90)return true}return false}
+function note(f){const n=$("note");n.style.display="block";n.style.borderColor=f?"rgba(120,255,140,.5)":"rgba(255,120,100,.6)";n.textContent=f?"Lane markings detected inside the region of interest.":"No clear lane markings found. This doesn’t look like a forward-facing road photo, so no lanes are drawn. Try another photo or adjust the sliders."}
 var P={w:.78,e:200,r:.6},STEPS=[];let last=null;
 function process(src,quiet){last=src;
 const W=640,H=Math.round(src.height*W/src.width||360),o=document.createElement("canvas");o.width=W;o.height=H;const ox=o.getContext("2d");ox.drawImage(src,0,0,W,H);
@@ -130,9 +136,12 @@ const b=blur(m,W,H,2),e=new Float32Array(n);
 for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,gx=-b[i-W-1]-2*b[i-1]-b[i+W-1]+b[i-W+1]+2*b[i+1]+b[i+W+1],gy=-b[i-W-1]-2*b[i-W]-b[i-W+1]+b[i+W-1]+2*b[i+W]+b[i+W+1];e[i]=Math.hypot(gx,gy)>P.e?255:0}
 const poly=[[.05*W,H],[.4*W,P.r*H],[.6*W,P.r*H],[.95*W,H]],rm=document.createElement("canvas");rm.width=W;rm.height=H;const rx=rm.getContext("2d");rx.fillStyle="#fff";rx.beginPath();poly.forEach((p,i)=>i?rx.lineTo(...p):rx.moveTo(...p));rx.fill();
 const rd=rx.getImageData(0,0,W,H).data,re=new Float32Array(n),ov=ox.getImageData(0,0,W,H);
-for(let i=0;i<n;i++)if(rd[i*4]>128){re[i]=e[i];if(b[i]>90){ov.data[i*4]=255;ov.data[i*4+1]=90;ov.data[i*4+2]=40}}
+let ra=0,lc=0;for(let i=0;i<n;i++)if(rd[i*4]>128){ra++;re[i]=e[i];if(b[i]>90)lc++}
+const found=hasLane(re,W,H,lc/ra);
+if(found){for(let i=0;i<n;i++)if(rd[i*4]>128&&b[i]>90){ov.data[i*4]=255;ov.data[i*4+1]=90;ov.data[i*4+2]=40}}else re.fill(0);
+note(found);
 const fin=document.createElement("canvas");fin.width=W;fin.height=H;const fx=fin.getContext("2d");fx.putImageData(ov,0,0);
-fx.strokeStyle="#00e000";fx.lineWidth=3;fx.beginPath();poly.forEach((p,i)=>i?fx.lineTo(...p):fx.moveTo(...p));fx.closePath();fx.stroke();
+if(found){fx.strokeStyle="#00e000";fx.lineWidth=3;fx.beginPath();poly.forEach((p,i)=>i?fx.lineTo(...p):fx.moveTo(...p));fx.closePath();fx.stroke()}else{fx.fillStyle="rgba(0,0,0,.65)";fx.fillRect(0,H/2-30,W,60);fx.fillStyle="#fff";fx.font="bold 26px sans-serif";fx.textAlign="center";fx.fillText("No lane detected",W/2,H/2+9)}
 const tiles=STEPS=[["original",o],["hsv mask",gray(m,W,H)],["blurred",gray(b,W,H)],["canny / edges",gray(e,W,H)],["roi lanes",gray(re,W,H)],["overlay",fin]];
 const s=$("sum");s.width=W*3;s.height=H*2;const sx=s.getContext("2d");
 tiles.forEach(([t,c],i)=>{const x=(i%3)*W,y=Math.floor(i/3)*H;sx.drawImage(c,x,y);sx.fillStyle="#000a";sx.fillRect(x,y,150,26);sx.fillStyle="#fff";sx.font="16px sans-serif";sx.fillText(t,x+8,19)});
@@ -163,7 +172,10 @@ z.file("summary.png",u($("sum")),{base64:true});z.file("final-roi.png",u($("fin"
 save("lane-steps.zip",await z.generateAsync({type:"blob"}))};
 function dl(cv,name){cv.toBlob(b=>save(name,b),"image/png")}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),3500)}
-async function save(name,blob){try{const d=window.claude&&await claude.use("downloads");if(!d)throw{code:"unavailable"};await d.save({filename:name,data:blob});toast("Saved "+name)}catch(e){toast(e&&e.code==="declined"?"Download cancelled":"Downloads aren’t available in this view. Open the page in claude.ai to save files.")}}
+function anchor(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Saved "+name)}
+async function save(name,blob){let d=null;try{d=window.claude&&await claude.use("downloads")}catch(e){}
+if(!d)return anchor(name,blob);
+try{await d.save({filename:name,data:blob});toast("Saved "+name)}catch(e){toast(e&&e.code==="declined"?"Download cancelled":"Download didn’t start. Right-click the image and choose Save image as.")}}
 $("dlSum").onclick=()=>dl($("sum"),"lane-summary.png");
 $("dlFin").onclick=()=>dl($("fin"),"lane-roi-final.png");
 $("again").onclick=()=>{$("upload").scrollIntoView({behavior:"smooth"});$("file").value="";$("file").click()};
